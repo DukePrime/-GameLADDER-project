@@ -4,6 +4,7 @@ const router = express.Router(); // Cria um "mini-aplicativo" para rotas
 const bcrypt = require('bcrypt'); // Para criptografar senhas
 const jwt = require('jsonwebtoken'); // Para tokens de autenticação
 const { query } = require('../db'); // Importa nossa função de query do banco de dados
+const auth = require('../middleware/auth'); // Importa o middleware de autenticação
 
 require('dotenv').config(); // Garante que as variáveis de ambiente estejam carregadas
 
@@ -60,7 +61,7 @@ router.post('/login', async (req, res) => {
 
         // Se as senhas combinam, gera um token JWT
         const token = jwt.sign(
-            { id: dbUser.id, username: dbUser.username },
+            { user: { id: dbUser.id, username: dbUser.username } }, // Payload do token
             process.env.JWT_SECRET, // Usa a chave secreta do .env
             { expiresIn: '1h' } // Token expira em 1 hora
         );
@@ -75,6 +76,71 @@ router.post('/login', async (req, res) => {
     } catch (error) {
         console.error('Erro ao fazer login:', error);
         res.status(500).json({ message: 'Erro interno do servidor.' });
+    }
+});
+
+// --- NOVO: Rota para salvar/atualizar o score de um desafio ---
+// Utiliza o middleware 'auth' para garantir que o usuário está logado
+router.post('/challenges/score', auth, async (req, res) => {
+    const { challengeId, score, attemptsUsed } = req.body;
+    const userId = req.user.id; // ID do usuário vem do token JWT, injetado pelo middleware 'auth'
+
+    try {
+        // Tenta encontrar um registro existente para este usuário e desafio
+        const existingChallenge = await query(
+            'SELECT * FROM user_challenges WHERE user_id = $1 AND challenge_id = $2',
+            [userId, challengeId]
+        );
+
+        if (existingChallenge.rows.length > 0) {
+            // Se o registro existe, atualiza-o
+            const currentRecord = existingChallenge.rows[0];
+            let newBestScore = Math.max(score, currentRecord.best_score); // Novo score é o maior entre o atual e o submetido
+
+            await query(
+                'UPDATE user_challenges SET best_score = $1, attempts_used = $2, completed = TRUE, updated_at = CURRENT_TIMESTAMP WHERE user_id = $3 AND challenge_id = $4 RETURNING *',
+                [newBestScore, attemptsUsed, userId, challengeId]
+            );
+            res.status(200).json({ message: 'Score do desafio atualizado com sucesso!' });
+        } else {
+            // Se o registro não existe, cria um novo
+            await query(
+                'INSERT INTO user_challenges (user_id, challenge_id, best_score, attempts_used, completed) VALUES ($1, $2, $3, $4, TRUE) RETURNING *',
+                [userId, challengeId, score, attemptsUsed]
+            );
+            res.status(201).json({ message: 'Score do desafio salvo com sucesso!' });
+        }
+
+    } catch (error) {
+        console.error('Erro ao salvar score do desafio:', error);
+        res.status(500).json({ message: 'Erro do servidor ao salvar score do desafio.' });
+    }
+});
+
+// --- NOVO: Rota para obter os scores de desafios do usuário logado ---
+// Utiliza o middleware 'auth' para garantir que o usuário está logado
+router.get('/challenges/scores', auth, async (req, res) => {
+    const userId = req.user.id; // ID do usuário vem do token JWT, injetado pelo middleware 'auth'
+
+    try {
+        const userChallenges = await query(
+            'SELECT challenge_id, best_score, attempts_used, completed FROM user_challenges WHERE user_id = $1',
+            [userId]
+        );
+        // O frontend espera um array de objetos, onde cada objeto tem challengeId, bestScore, etc.
+        // Mapeamos os nomes das colunas do DB para o formato que o frontend espera.
+        const formattedChallenges = userChallenges.rows.map(row => ({
+            challengeId: row.challenge_id,
+            bestScore: row.best_score,
+            attemptsUsed: row.attempts_used,
+            completed: row.completed,
+        }));
+
+        res.status(200).json(formattedChallenges);
+
+    } catch (error) {
+        console.error('Erro ao obter scores de desafios:', error);
+        res.status(500).json({ message: 'Erro do servidor ao obter scores de desafios.' });
     }
 });
 

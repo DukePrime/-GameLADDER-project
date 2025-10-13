@@ -3,8 +3,8 @@ import React, { useState } from 'react';
 
 export const GRID_COLS = 15;
 
-// Adicionamos isSimulating e simulationTags para o estado de simulação
-const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEdit, isSimulating, simulationTags }) => {
+// Atualizado para receber as novas flags
+const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEdit, isEditingEnabled, isVisualSimulationActive, simulationTags }) => {
   const [isDragOver, setIsDragOver] = useState(false);
 
   const cellStyle = {
@@ -19,10 +19,12 @@ const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEd
     fontWeight: 'bold',
     color: '#333',
     backgroundColor: '#fdfdfd',
-    cursor: (element.type !== 'EMPTY' && !element.type.includes('POWER_RAIL') && !isSimulating) ? 'pointer' : 'default', // Desabilita clique para edição durante simulação
+    // O cursor agora depende de `isEditingEnabled`
+    cursor: (element.type !== 'EMPTY' && !element.type.includes('POWER_RAIL') && isEditingEnabled) ? 'pointer' : 'default',
     transition: 'background-color 0.1s ease, border 0.1s ease',
     boxSizing: 'border-box',
     position: 'relative',
+    paddingTop: element.tag || element.label ? '10px' : '0', 
   };
 
   if (element.type.includes('POWER_RAIL')) {
@@ -31,49 +33,68 @@ const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEd
     cellStyle.fontSize = '18px';
     cellStyle.minWidth = '20px';
     cellStyle.cursor = 'not-allowed';
+    cellStyle.paddingTop = '0'; 
   }
 
-  // Estilo para destacar células vazias e droppáveis (apenas fora da simulação)
-  if (isDragOver && element.type === 'EMPTY' && colIndex !== 0 && colIndex !== GRID_COLS - 1 && !isSimulating) {
+  // A cor de destaque para arrastar também depende de `isEditingEnabled`
+  if (isDragOver && element.type === 'EMPTY' && colIndex !== 0 && colIndex !== GRID_COLS - 1 && isEditingEnabled) {
     cellStyle.backgroundColor = '#e0ffe0';
     cellStyle.border = '2px dashed #28a745';
     cellStyle.cursor = 'copy';
   }
 
-  // --- NOVA LÓGICA DE ESTILO PARA SIMULAÇÃO ---
-  if (isSimulating && element.tag && simulationTags) {
+  // --- LÓGICA DE ESTILO PARA SIMULAÇÃO (agora usa `isVisualSimulationActive`) ---
+  if (isVisualSimulationActive) {
     const tagValue = simulationTags[element.tag];
+    const isElementEnergized = element.isEnergized;
+
+    if (isElementEnergized) {
+      cellStyle.backgroundColor = '#d4edda';
+      cellStyle.border = '1px solid #28a745';
+    }
+
     switch (element.type) {
-      case 'NO_CONTACT': // Normalmente Aberto
-        if (tagValue) { // Se a tag está TRUE, o contato está fechado (conduzindo)
-          cellStyle.backgroundColor = '#d4edda'; // Verde claro para "ligado"
-          cellStyle.border = '1px solid #28a745';
+      case 'NO_CONTACT':
+        if (tagValue) {
+            cellStyle.color = '#007bff';
+            if (!isElementEnergized) {
+                cellStyle.backgroundColor = '#fff3cd';
+            }
+        } else {
+            cellStyle.color = '#dc3545';
         }
         break;
-      case 'NC_CONTACT': // Normalmente Fechado
-        if (!tagValue) { // Se a tag está FALSE, o contato está fechado (conduzindo)
-          cellStyle.backgroundColor = '#d4edda'; // Verde claro para "ligado"
-          cellStyle.border = '1px solid #28a745';
-        } else { // Se a tag está TRUE, o contato está aberto
-          cellStyle.backgroundColor = '#f8d7da'; // Vermelho claro para "desligado"
+      case 'NC_CONTACT':
+        if (!tagValue) {
+            cellStyle.color = '#007bff';
+             if (!isElementEnergized) {
+                cellStyle.backgroundColor = '#fff3cd';
+            }
+        } else {
+            cellStyle.color = '#dc3545';
+        }
+        break;
+      case 'COIL':
+        if (isElementEnergized) {
+          cellStyle.backgroundColor = '#ffeeba';
+          cellStyle.border = '1px solid #ffc107';
+        } else {
+          cellStyle.backgroundColor = '#f8d7da';
           cellStyle.border = '1px solid #dc3545';
         }
         break;
-      case 'COIL': // Bobina
-        if (tagValue) { // Se a bobina está energizada
-          cellStyle.backgroundColor = '#ffeeba'; // Amarelo claro para "energizado"
-          cellStyle.border = '1px solid #ffc107';
+      case 'POWER_RAIL_LEFT':
+      case 'POWER_RAIL_RIGHT':
+        if (isElementEnergized) {
+            cellStyle.backgroundColor = '#4e5459';
         }
         break;
       default:
         break;
     }
   }
-  // --- FIM DA NOVA LÓGICA DE ESTILO ---
-
 
   const renderElementSymbol = () => {
-    // ... (Mesmo código existente) ...
     switch (element.type) {
       case 'POWER_RAIL_LEFT':
         return '|';
@@ -93,7 +114,8 @@ const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEd
 
   const handleDragOver = (e) => {
     e.preventDefault(); 
-    if (element.type === 'EMPTY' && colIndex !== 0 && colIndex !== GRID_COLS - 1 && !isSimulating) { // Não permite arrastar durante simulação
+    // Permite arrastar se a edição estiver habilitada e for uma célula vazia válida
+    if (element.type === 'EMPTY' && colIndex !== 0 && colIndex !== GRID_COLS - 1 && isEditingEnabled) {
       setIsDragOver(true);
     } else {
       setIsDragOver(false);
@@ -108,7 +130,8 @@ const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEd
     e.preventDefault();
     setIsDragOver(false);
 
-    if (element.type === 'EMPTY' && colIndex !== 0 && colIndex !== GRID_COLS - 1 && !isSimulating) { // Não permite drop durante simulação
+    // Permite soltar se a edição estiver habilitada e for uma célula vazia válida
+    if (element.type === 'EMPTY' && colIndex !== 0 && colIndex !== GRID_COLS - 1 && isEditingEnabled) {
       const componentType = e.dataTransfer.getData('componentType');
       if (componentType && onCellDrop) {
         onCellDrop(rungIndex, colIndex, componentType);
@@ -117,8 +140,8 @@ const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEd
   };
 
   const handleClick = () => {
-    // Só permite clicar para editar/excluir se NÃO estiver em modo de simulação
-    if (!isSimulating && element.type !== 'EMPTY' && !element.type.includes('POWER_RAIL') && onCellClickForEdit) {
+    // Permite clicar para editar se a edição estiver habilitada e não for uma célula vazia ou power rail
+    if (isEditingEnabled && element.type !== 'EMPTY' && !element.type.includes('POWER_RAIL') && onCellClickForEdit) {
       onCellClickForEdit(rungIndex, colIndex, element);
     }
   };
@@ -134,8 +157,13 @@ const LadderCell = ({ element, rungIndex, colIndex, onCellDrop, onCellClickForEd
     >
       <pre style={{ margin: 0, padding: 0 }}>{renderElementSymbol()}</pre>
       {element.tag && (
-        <span style={{ fontSize: '8px', color: '#666', marginTop: '2px', position: 'absolute', bottom: '2px' }}>
+        <span style={{ fontSize: '8px', color: '#666', position: 'absolute', top: '2px', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
           {element.tag}
+        </span>
+      )}
+      {element.label && ( 
+        <span style={{ fontSize: '8px', color: '#333', position: 'absolute', bottom: '2px', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
+          {element.label}
         </span>
       )}
     </div>
