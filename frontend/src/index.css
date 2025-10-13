@@ -1,0 +1,89 @@
+/* frontend/src/index.css */
+/* Comentário: Estilos CSS globais aplicados a toda a aplicação. */
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f0f2f5; /* Cor de fundo suave para a página */
+  display: flex; /* Usado para centralizar o conteúdo na tela */
+  justify-content: center; /* Centraliza horizontalmente */
+  align-items: center; /* Centraliza verticalmente */
+  min-height: 100vh; /* Garante que o corpo ocupa no mínimo 100% da altura da viewport */
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+/* Estilos para o container principal de autenticação (Login/Registro) */
+.auth-container {
+  background-color: #fff; /* Fundo branco para o container */
+  padding: 30px;
+  border-radius: 8px; /* Cantos arredondados */
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); /* Sombra suave */
+  text-align: center;
+  max-width: 400px; /* Largura máxima para o formulário */
+  width: 90%; /* Adapta-se a telas menores */
+}
+
+.auth-container h2 {
+  margin-bottom: 20px;
+  color: #333;
+}
+
+.auth-container form {
+  display: flex; /* Organiza os elementos do formulário em coluna */
+  flex-direction: column;
+  gap: 15px; /* Espaço entre os campos */
+}
+
+.auth-container input[type="text"],
+.auth-container input[type="password"] {
+  width: calc(100% - 20px); /* Ajusta a largura total para incluir padding */
+  padding: 10px;
+  margin: 0 auto; /* Centraliza o input */
+  border: 1px solid #ddd; /* Borda cinza clara */
+  border-radius: 4px;
+}
+
+.auth-container button {
+  width: 100%;
+  padding: 12px;
+  background-color: #007bff; /* Azul padrão */
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer; /* Indica que é clicável */
+  font-size: 16px;
+  transition: background-color 0.3s ease; /* Transição suave no hover */
+}
+
+.auth-container button:hover {
+  background-color: #0056b3; /* Azul mais escuro no hover */
+}
+
+.auth-container p {
+  margin-top: 20px;
+  font-size: 14px;
+  color: #666;
+}
+
+.auth-container a {
+  color: #007bff; /* Links em azul */
+  text-decoration: none; /* Sem sublinhado padrão */
+}
+
+.auth-container a:hover {
+  text-decoration: underline; /* Sublinha no hover */
+}
+
+.error-message {
+  color: #dc3545; /* Vermelho para mensagens de erro */
+  margin-top: 10px;
+  font-size: 14px;
+}
